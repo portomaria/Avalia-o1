@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sistema Escolar - Demo</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa4b2; --accent:#60a5fa; --success:#34d399; --danger:#f87171;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#071028 0%, #071428 100%);color:#e6eef6;min-height:100vh;padding:24px}
+    .container{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .grid{display:grid;gap:12px}
+    .cols-3{grid-template-columns:1fr 360px 260px;}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+    .card h2{font-size:15px;margin:0 0 8px 0}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="number"], select, textarea{
+      width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;
+      outline:none;font-size:13px
+    }
+    .btn{display:inline-flex;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+    .btn-primary{background:var(--accent);color:#06233b}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .btn-danger{background:var(--danger);color:#2b0a0a}
+    .small{font-size:12px;padding:6px 8px;border-radius:6px}
+
+    .list{max-height:420px;overflow:auto;padding-right:6px}
+    .item{display:flex;justify-content:space-between;gap:10px;padding:8px;border-radius:8px;align-items:center;border:1px solid rgba(255,255,255,0.02);margin-bottom:8px}
+    .meta{font-size:12px;color:var(--muted)}
+    .tag{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:999px;font-size:12px}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .search{display:flex;gap:8px;align-items:center}
+    .muted{color:var(--muted);font-size:12px}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+    .modal{width:100%;max-width:720px;background:var(--card);border-radius:12px;padding:18px}
+    .modal.show{display:flex}
+    .row{display:flex;gap:8px}
+    .row > *{flex:1}
+
+    footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+
+    @media (max-width:1000px){
+      .cols-3{grid-template-columns:1fr}
+      header{flex-direction:column;align-items:flex-start;gap:8px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Sistema Escolar — Demo</h1>
+        <p class="lead">Cadastro rápido de alunos e turmas. Tudo salvo no localStorage do navegador.</p>
+      </div>
+      <div class="controls">
+        <button class="btn btn-ghost small" id="btn-export">Exportar JSON</button>
+        <button class="btn btn-ghost small" id="btn-import">Importar JSON</button>
+        <button class="btn btn-primary small" id="btn-new-student">+ Novo aluno</button>
+      </div>
+    </header>
+
+    <main class="grid cols-3">
+      <!-- Left: Students list -->
+      <section class="card">
+        <h2>Alunos</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div class="search">
+            <input id="search" type="text" placeholder="Pesquisar por nome ou matrícula..." />
+            <select id="filterClass">
+              <option value="">Filtrar por turma</option>
+            </select>
+          </div>
+          <div class="muted" id="students-count">0 alunos</div>
+        </div>
+
+        <div class="list" id="studentsList" aria-live="polite">
+          <!-- itens dinamicos -->
+        </div>
+      </section>
+
+      <!-- Middle: Details / form -->
+      <section class="card" id="mainCard">
+        <h2 id="formTitle">Detalhes</h2>
+        <div id="detailsArea">
+          <p class="muted">Selecione um aluno ou crie um novo. Use o painel à direita para gerenciar turmas.</p>
+        </div>
+
+        <div id="formArea" style="display:none;margin-top:8px">
+          <form id="studentForm">
+            <input type="hidden" id="studentId" />
+            <label>Nome</label>
+            <input id="studentName" type="text" required placeholder="Nome completo" />
+            <label>Matrícula</label>
+            <input id="studentMatricula" type="text" required placeholder="Ex: 2025-0001" />
+            <label>Idade</label>
+            <input id="studentAge" type="number" min="1" placeholder="Idade" />
+            <label>Turma</label>
+            <select id="studentClass">
+              <option value="">— nenhuma —</option>
+            </select>
+
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn btn-primary" type="submit">Salvar</button>
+              <button class="btn btn-ghost" type="button" id="btn-cancel">Cancelar</button>
+              <button class="btn btn-danger" type="button" id="btn-delete" style="margin-left:auto">Excluir</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right: Classes -->
+      <aside class="card">
+        <h2>Turmas</h2>
+        <form id="classForm" style="margin-bottom:10px">
+          <label>Nome da turma</label>
+          <input id="className" type="text" placeholder="Ex: 3º Ano A" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn btn-primary small" type="submit">Adicionar</button>
+            <button class="btn btn-ghost small" id="btn-clear-classes" type="button">Limpar turmas</button>
+          </div>
+        </form>
+
+        <div class="list" id="classesList"></div>
+      </aside>
+    </main>
+
+    <footer>
+      Sistema demo — dados persistem no seu navegador. Use Exportar/Importar para backup.
+    </footer>
+  </div>
+
+  <!-- Import file input (hidden) -->
+  <input type="file" id="importFile" accept="application/json" style="display:none" />
+
+  <!-- Modal backdrop template -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" role="document">
+      <h3 id="modalTitle">Confirmar</h3>
+      <p id="modalMessage" style="color:var(--muted)"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn btn-ghost" id="modalCancel">Cancelar</button>
+        <button class="btn btn-danger" id="modalConfirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* --- Modelo de dados (simples) ---
+       Estruturas em localStorage:
+       - students: array de {id, name, matricula, age, classId}
+       - classes: array de {id, name}
+    */
+    const LS_KEYS = { students: 'sistema_escolar_students_v1', classes: 'sistema_escolar_classes_v1' };
+
+    // Utilidades
+    const $ = sel => document.querySelector(sel);
+    const qs = sel => document.querySelectorAll(sel);
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+    // Estado
+    let students = [];
+    let classes = [];
+
+    // Elements
+    const studentsList = $('#studentsList');
+    const classesList = $('#classesList');
+    const studentForm = $('#studentForm');
+    const formArea = $('#formArea');
+    const detailsArea = $('#detailsArea');
+    const formTitle = $('#formTitle');
+    const btnNew = $('#btn-new-student');
+    const btnCancel = $('#btn-cancel');
+    const btnDelete = $('#btn-delete');
+    const searchInput = $('#search');
+    const filterClass = $('#filterClass');
+    const studentClassSelect = $('#studentClass');
+    const studentsCount = $('#students-count');
+    const btnExport = $('#btn-export');
+    const btnImport = $('#btn-import');
+    const importFile = $('#importFile');
+    const classForm = $('#classForm');
+    const classNameInput = $('#className');
+    const btnClearClasses = $('#btn-clear-classes');
+
+    // Modal
+    const modalBackdrop = $('#modalBackdrop');
+    const modalTitle = $('#modalTitle');
+    const modalMessage = $('#modalMessage');
+    const modalCancel = $('#modalCancel');
+    const modalConfirm = $('#modalConfirm');
+
+    // Inicialização
+    function load() {
+      try {
+        students = JSON.parse(localStorage.getItem(LS_KEYS.students) || '[]');
+        classes = JSON.parse(localStorage.getItem(LS_KEYS.classes) || '[]');
+      } catch (e) {
+        console.warn('Erro ao ler localStorage, resetando.', e);
+        students = []; classes = [];
+      }
+      renderAll();
+    }
+
+    function save() {
+      localStorage.setItem(LS_KEYS.students, JSON.stringify(students));
+      localStorage.setItem(LS_KEYS.classes, JSON.stringify(classes));
+    }
+
+    // Render
+    function renderAll() {
+      renderClasses();
+      renderStudents();
+      renderClassFilters();
+    }
+
+    function renderStudents() {
+      const q = (searchInput.value || '').toLowerCase().trim();
+      const classFilter = filterClass.value;
+      studentsList.innerHTML = '';
+      const filtered = students.filter(s => {
+        if (classFilter && s.classId !== classFilter) return false;
+        if (!q) return true;
+        return (s.name || '').toLowerCase().includes(q) || (s.matricula || '').toLowerCase().includes(q);
+      });
+      studentsCount.textContent = `${filtered.length} aluno(s)`;
+      if (!filtered.length) {
+        studentsList.innerHTML = `<div class="muted">Nenhum aluno encontrado.</div>`;
+        return;
+      }
+      filtered.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+      for (const s of filtered) {
+        const item = document.createElement('div');
+        item.className = 'item';
+        const className = classes.find(c=>c.id===s.classId)?.name || '—';
+        item.innerHTML = `
+          <div style="min-width:0">
+            <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(s.name)}</div>
+            <div class="meta">${escapeHtml(s.matricula)} • ${s.age ? s.age + ' anos' : 'idade N/A'} • <span class="tag">${escapeHtml(className)}</span></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-ghost small btn-view" data-id="${s.id}">Ver</button>
+            <button class="btn small" title="Editar" data-id="${s.id}">✏️</button>
+          </div>
+        `;
+        studentsList.appendChild(item);
+      }
+      // attach events
+      studentsList.querySelectorAll('.btn-view').forEach(b => b.addEventListener('click', e => {
+        const id = e.currentTarget.dataset.id;
+        showDetails(id);
+      }));
+      studentsList.querySelectorAll('button[title="Editar"]').forEach(b => b.addEventListener('click', e => {
+        const id = e.currentTarget.dataset.id;
+        openFormForEdit(id);
+      }));
+    }
+
+    function renderClasses() {
+      classesList.innerHTML = '';
+      if (!classes.length) {
+        classesList.innerHTML = `<div class="muted">Nenhuma turma. Adicione uma acima.</div>`;
+        return;
+      }
+      classes.sort((a,b)=>a.name.localeCompare(b.name));
+      for (const c of classes) {
+        const item = document.createElement('div');
+        item.className = 'item';
+        const count = students.filter(s=>s.classId===c.id).length;
+        item.innerHTML = `
+          <div style="min-width:0">
+            <div style="font-weight:700">${escapeHtml(c.name)}</div>
+            <div class="meta">${count} aluno(s)</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost small btn-assign" data-id="${c.id}">Atribuir</button>
+            <button class="btn btn-danger small btn-remove" data-id="${c.id}">Excluir</button>
+          </div>
+        `;
+        classesList.appendChild(item);
+      }
+      classesList.querySelectorAll('.btn-remove').forEach(b=>b.addEventListener('click', e=>{
+        const id=e.currentTarget.dataset.id;
+        confirmModal('Excluir turma', 'Excluir a turma removerá a referência dela dos alunos (não exclui alunos). Deseja continuar?', ()=>{
+          // desvincular alunos
+          students = students.map(s=> s.classId===id ? {...s, classId: ''} : s);
+          classes = classes.filter(c=>c.id !== id);
+          save(); renderAll();
+          closeModal();
+        });
+      }));
+      classesList.querySelectorAll('.btn-assign').forEach(b=>b.addEventListener('click', e=>{
+        const id = e.currentTarget.dataset.id;
+        // abre formulário para adicionar aluno já com essa turma selecionada
+        openFormForNew({classId: id});
+      }));
+    }
+
+    function renderClassFilters() {
+      // filterClass and studentClassSelect
+      [filterClass, studentClassSelect].forEach(sel=>{
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">— nenhuma —</option>';
+        classes.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id; opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+        sel.value = prev;
+      });
+    }
+
+    // Forms & interactions
+    btnNew.addEventListener('click', ()=> openFormForNew());
+
+    function openFormForNew({classId=''} = {}) {
+      formTitle.textContent = 'Novo aluno';
+      $('#studentId').value = '';
+      $('#studentName').value = '';
+      $('#studentMatricula').value = '';
+      $('#studentAge').value = '';
+      $('#studentClass').value = classId;
+      detailsArea.style.display = 'none';
+      formArea.style.display = 'block';
+      $('#studentName').focus();
+      btnDelete.style.display = 'none';
+    }
+
+    function openFormForEdit(id) {
+      openFormForEditOrNew(id, false);
+    }
+
+    function openFormForEditOrNew(id, isNew = false) {
+      const s = students.find(x=>x.id===id);
+      if (!s && !isNew) return;
+      if (s) {
+        formTitle.textContent = 'Editar aluno';
+        $('#studentId').value = s.id;
+        $('#studentName').value = s.name || '';
+        $('#studentMatricula').value = s.matricula || '';
+        $('#studentAge').value = s.age || '';
+        $('#studentClass').value = s.classId || '';
+        detailsArea.style.display = 'none';
+        formArea.style.display = 'block';
+        btnDelete.style.display = 'inline-flex';
+      } else {
+        openFormForNew();
+      }
+    }
+
+    function openFormForEdit(id) { openFormForEditOrNew(id); }
+
+    btnCancel.addEventListener('click', ()=> {
+      formArea.style.display = 'none';
+      detailsArea.style.display = 'block';
+    });
+
+    studentForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const id = $('#studentId').value || '';
+      const name = $('#studentName').value.trim();
+      const matricula = $('#studentMatricula').value.trim();
+      const ageVal = $('#studentAge').value;
+      const age = ageVal ? Number(ageVal) : null;
+      const classId = $('#studentClass').value || '';
+
+      if (!name || !matricula) {
+        alert('Nome e matrícula são obrigatórios.');
+        return;
+      }
+
+      if (id) {
+        // editar
+        const idx = students.findIndex(s=>s.id===id);
+        if (idx>=0) {
+          students[idx] = {...students[idx], name, matricula, age, classId};
+        }
+      } else {
+        // novo
+        students.push({ id: uid(), name, matricula, age, classId });
+      }
+      save(); renderAll();
+      formArea.style.display = 'none';
+      detailsArea.style.display = 'block';
+    });
+
+    btnDelete.addEventListener('click', ()=> {
+      const id = $('#studentId').value;
+      if (!id) return;
+      confirmModal('Excluir aluno', 'Deseja realmente excluir este aluno? A ação é irreversível.', ()=>{
+        students = students.filter(s=>s.id !== id);
+        save(); renderAll();
+        closeModal();
+        formArea.style.display = 'none';
+        detailsArea.style.display = 'block';
+      });
+    });
+
+    function showDetails(id) {
+      const s = students.find(x=>x.id===id);
+      if (!s) return;
+      const className = classes.find(c=>c.id===s.classId)?.name || '—';
+      detailsArea.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div style="font-weight:800;font-size:17px">${escapeHtml(s.name)}</div>
+            <div class="meta">${escapeHtml(s.matricula)} • ${s.age ? s.age+' anos' : 'idade N/A'}</div>
+            <div style="margin-top:10px"><strong>Turma:</strong> ${escapeHtml(className)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn btn-primary" id="btn-edit-detail">Editar</button>
+            <button class="btn btn-ghost" id="btn-copy-mat">Copiar matrícula</button>
+          </div>
+        </div>
+      `;
+      detailsArea.style.display = 'block';
+      formArea.style.display = 'none';
+      $('#btn-edit-detail').addEventListener('click', ()=> openFormForEdit(id));
+      $('#btn-copy-mat').addEventListener('click', ()=>{
+        navigator.clipboard?.writeText(s.matricula || '')?.then(()=> alert('Matrícula copiada!'), ()=> alert('Falha ao copiar.'));
+      });
+    }
+
+    // Classes form
+    classForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = classNameInput.value.trim();
+      if (!name) return;
+      classes.push({ id: uid(), name });
+      classNameInput.value = '';
+      save(); renderAll();
+    });
+
+    btnClearClasses.addEventListener('click', ()=>{
+      if (!classes.length) return;
+      confirmModal('Limpar turmas', 'Excluir todas as turmas removerá as referências dos alunos, mas não excluirá os alunos. Deseja continuar?', ()=>{
+        classes = [];
+        students = students.map(s=> ({...s, classId: ''}));
+        save(); renderAll(); closeModal();
+      });
+    });
+
+    // Search/filter events
+    searchInput.addEventListener('input', ()=> renderStudents());
+    filterClass.addEventListener('change', ()=> renderStudents());
+
+    // Export / Import
+    btnExport.addEventListener('click', ()=>{
+      const data = { students, classes, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'sistema-escolar-export.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    btnImport.addEventListener('click', ()=> importFile.click());
+    importFile.addEventListener('change', (e)=>{
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.students) || !Array.isArray(parsed.classes)) {
+            alert('Arquivo inválido: espere um JSON com "students" e "classes".');
+            return;
+          }
+          confirmModal('Importar dados', 'A importação substituirá os dados locais. Deseja continuar?', ()=>{
+            students = parsed.students;
+            classes = parsed.classes;
+            save(); renderAll(); closeModal();
+            importFile.value = '';
+          }, ()=> { importFile.value = ''; closeModal(); });
+        } catch (err) {
+          alert('Erro ao ler arquivo JSON: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Confirm modal helpers
+    function confirmModal(title, message, onConfirm, onCancel) {
+      modalTitle.textContent = title;
+      modalMessage.textContent = message;
+      modalBackdrop.style.display = 'flex';
+      modalBackdrop.setAttribute('aria-hidden', 'false');
+      modalConfirm.onclick = onConfirm || (()=>closeModal());
+      modalCancel.onclick = onCancel || (()=>closeModal());
+      // Esc to cancel
+      const keyHandler = (ev)=>{
+        if (ev.key === 'Escape') { closeModal(); document.removeEventListener('keydown', keyHandler); }
+      };
+      document.addEventListener('keydown', keyHandler);
+    }
+    function closeModal() {
+      modalBackdrop.style.display = 'none';
+      modalBackdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    // small helper
+    function escapeHtml(str='') {
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    // small demo data to start if empty
+    function seedIfEmpty() {
+      if (!students.length && !classes.length) {
+        classes = [
+          {id: uid(), name: '1º Ano A'},
+          {id: uid(), name: '2º Ano B'},
+          {id: uid(), name: '3º Ano C'}
+        ];
+        students = [
+          {id: uid(), name:'Ana Silva', matricula:'2025-0001', age:10, classId: classes[0].id},
+          {id: uid(), name:'Bruno Costa', matricula:'2025-0002', age:11, classId: classes[1].id},
+          {id: uid(), name:'Carla Souza', matricula:'2025-0003', age:12, classId: classes[2].id},
+        ];
+        save();
+      }
+    }
+
+    // Inicializa
+    load();
+    seedIfEmpty();
+    renderAll();
+
+    // keyboard: "n" cria novo aluno rápido
+    document.addEventListener('keydown', (e)=>{
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        openFormForNew();
+      }
+    });
+  </script>
+</body>
+</html>
